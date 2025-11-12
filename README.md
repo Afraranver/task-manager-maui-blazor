@@ -123,7 +123,6 @@ Senior Mobile Developer | Android, iOS, Flutter
 
 - GitHub: [@AfrarAnver](https://github.com/AfrarAnver)
 - LinkedIn: [afrar-anver](https://www.linkedin.com/in/afrar-anver/)
-- Email: afrar.anver@gmail.com
 
 ## 📝 License
 
