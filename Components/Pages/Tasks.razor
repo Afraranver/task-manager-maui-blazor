@@ -1,0 +1,235 @@
+﻿@page "/tasks"
+@using TaskManagerApp.Models
+@using TaskManagerApp.Services
+@inject TaskService TaskService
+
+<PageTitle>Tasks</PageTitle>
+
+<div class="task-page">
+    <div class="task-header">
+        <h2>📝 My Tasks</h2>
+        <button class="btn-add-task" @onclick="ShowAddTaskForm">
+            + New Task
+        </button>
+    </div>
+
+    @if (showAddForm)
+    {
+        <div class="task-form">
+            <h4>@(editingTaskId.HasValue ? "Edit Task" : "Add New Task")</h4>
+
+            <div class="form-group">
+                <label>Title *</label>
+                <input @bind="newTaskTitle"
+                       placeholder="e.g., Complete project documentation"
+                       class="form-input" />
+            </div>
+
+            <div class="form-group">
+                <label>Description</label>
+                <textarea @bind="newTaskDescription"
+                          placeholder="Add more details..."
+                          class="form-textarea"
+                          rows="3"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Priority</label>
+                <select @bind="newTaskPriority" class="form-select">
+                    <option value="Low">🟢 Low</option>
+                    <option value="Medium">🟡 Medium</option>
+                    <option value="High">🔴 High</option>
+                </select>
+            </div>
+
+            <div class="form-actions">
+                <button @onclick="SaveTask" class="btn-save">
+                    @(editingTaskId.HasValue ? "Update" : "Save") Task
+                </button>
+                <button @onclick="CancelForm" class="btn-cancel">Cancel</button>
+            </div>
+        </div>
+    }
+
+    <div class="task-stats">
+        <div class="stat-card">
+            <div class="stat-number">@TaskService.GetTotalCount()</div>
+            <div class="stat-label">Total Tasks</div>
+        </div>
+        <div class="stat-card pending">
+            <div class="stat-number">@TaskService.GetPendingCount()</div>
+            <div class="stat-label">Pending</div>
+        </div>
+        <div class="stat-card completed">
+            <div class="stat-number">@TaskService.GetCompletedCount()</div>
+            <div class="stat-label">Completed</div>
+        </div>
+    </div>
+
+    <div class="task-filters">
+        <button class="@(currentFilter == "all" ? "filter-btn active" : "filter-btn")"
+                @onclick='() => currentFilter = "all"'>
+            All
+        </button>
+        <button class="@(currentFilter == "pending" ? "filter-btn active" : "filter-btn")"
+                @onclick='() => currentFilter = "pending"'>
+            Pending
+        </button>
+        <button class="@(currentFilter == "completed" ? "filter-btn active" : "filter-btn")"
+                @onclick='() => currentFilter = "completed"'>
+            Completed
+        </button>
+    </div>
+
+    <div class="task-list">
+        @if (GetFilteredTasks().Count == 0)
+        {
+            <div class="empty-state">
+                <div class="empty-icon">📭</div>
+                <p>No tasks found</p>
+                <small>Add your first task to get started!</small>
+            </div>
+        }
+        else
+        {
+            @foreach (var task in GetFilteredTasks())
+            {
+                <div class="task-item @(task.IsCompleted ? "completed" : "") @GetPriorityClass(task.Priority)">
+                    <div class="task-checkbox">
+                        <input type="checkbox"
+                               checked="@task.IsCompleted"
+                               @onchange='() => ToggleTask(task.Id)'
+                               id="task-@task.Id" />
+                        <label for="task-@task.Id"></label>
+                    </div>
+
+                    <div class="task-content">
+                        <div class="task-title-row">
+                            <h4>@task.Title</h4>
+                            <span class="priority-badge">@task.Priority</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(task.Description))
+                        {
+                            <p class="task-description">@task.Description</p>
+                        }
+                        <div class="task-meta">
+                            <small>📅 @task.CreatedDate.ToString("MMM dd, yyyy - hh:mm tt")</small>
+                        </div>
+                    </div>
+
+                    <div class="task-actions">
+                        <button @onclick='() => EditTask(task)'
+                                class="btn-icon"
+                                title="Edit">
+                            ✏️
+                        </button>
+                        <button @onclick='() => DeleteTask(task.Id)'
+                                class="btn-icon btn-delete"
+                                title="Delete">
+                            🗑️
+                        </button>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private List<TaskItem> tasks = new();
+    private string currentFilter = "all";
+    private bool showAddForm = false;
+    private int? editingTaskId = null;
+
+    // Form fields
+    private string newTaskTitle = "";
+    private string newTaskDescription = "";
+    private string newTaskPriority = "Medium";
+
+    protected override void OnInitialized()
+    {
+        RefreshTasks();
+    }
+
+    private List<TaskItem> GetFilteredTasks()
+    {
+        return currentFilter switch
+        {
+            "pending" => TaskService.GetPendingTasks(),
+            "completed" => TaskService.GetCompletedTasks(),
+            _ => TaskService.GetAllTasks()
+        };
+    }
+
+    private void ShowAddTaskForm()
+    {
+        showAddForm = true;
+        editingTaskId = null;
+        newTaskTitle = "";
+        newTaskDescription = "";
+        newTaskPriority = "Medium";
+    }
+
+    private void EditTask(TaskItem task)
+    {
+        showAddForm = true;
+        editingTaskId = task.Id;
+        newTaskTitle = task.Title;
+        newTaskDescription = task.Description;
+        newTaskPriority = task.Priority;
+    }
+
+    private void SaveTask()
+    {
+        if (string.IsNullOrWhiteSpace(newTaskTitle))
+            return;
+
+        if (editingTaskId.HasValue)
+        {
+            TaskService.UpdateTask(editingTaskId.Value, newTaskTitle, newTaskDescription, newTaskPriority);
+        }
+        else
+        {
+            TaskService.AddTask(newTaskTitle, newTaskDescription, newTaskPriority);
+        }
+
+        CancelForm();
+        RefreshTasks();
+    }
+
+    private void CancelForm()
+    {
+        showAddForm = false;
+        editingTaskId = null;
+        newTaskTitle = "";
+        newTaskDescription = "";
+        newTaskPriority = "Medium";
+    }
+
+    private void ToggleTask(int id)
+    {
+        TaskService.ToggleTask(id);
+        RefreshTasks();
+    }
+
+    private void DeleteTask(int id)
+    {
+        TaskService.DeleteTask(id);
+        RefreshTasks();
+    }
+
+    private void RefreshTasks()
+    {
+        tasks = TaskService.GetAllTasks();
+    }
+
+    private string GetPriorityClass(string priority)
+    {
+        return priority.ToLower() switch
+        {
+            "high" => "priority-high",
+            "low" => "priority-low",
+            _ => "priority-medium"
+        };
+    }
+}
